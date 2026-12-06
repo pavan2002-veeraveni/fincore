@@ -11,6 +11,7 @@
       "framework": "express",
       "entrypoint": "src/app.ts",
       "installCommand": "pnpm install --frozen-lockfile && pnpm --filter @fincore/contracts build",
+      "buildCommand": "node scripts/copy-openapi.mjs",
       "bindings": [
         {
           "type": "service",
