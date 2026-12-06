@@ -39,7 +39,29 @@ app.set('trust proxy', 1);
 app.use(helmet());
 
 // 2. CORS
-app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
+const allowedOrigins = new Set(
+  [
+    ...config.WEB_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean),
+    process.env['VERCEL_URL'] ? `https://${process.env['VERCEL_URL']}` : '',
+    process.env['VERCEL_BRANCH_URL'] ? `https://${process.env['VERCEL_BRANCH_URL']}` : '',
+    process.env['VERCEL_PROJECT_PRODUCTION_URL']
+      ? `https://${process.env['VERCEL_PROJECT_PRODUCTION_URL']}`
+      : '',
+  ].filter(Boolean),
+);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true,
+  }),
+);
 
 // 3. Compression
 app.use(compression());
@@ -90,6 +112,7 @@ v1.get('/openapi.yaml', (req: Request, res: Response) => {
   const candidates = [
     path.resolve(process.cwd(), 'docs/openapi.yaml'),
     path.resolve(process.cwd(), '../../docs/openapi.yaml'),
+    new URL('./openapi.yaml', import.meta.url),
   ];
   const specPath = candidates.find((p) => fs.existsSync(p));
   if (!specPath) {
@@ -135,6 +158,24 @@ v1.use('/operations', authenticate, authorize('OPERATIONS_ANALYST', 'FINANCE_ADM
 v1.use('/admin', authenticate, authorize('PLATFORM_ADMIN', 'FINANCE_ADMIN'), adminRoutes);
 v1.use('/ledger', authenticate, authorize('OPERATIONS_ANALYST', 'FINANCE_ADMIN', 'PLATFORM_ADMIN'), ledgerRoutes);
 
+// Vercel Fluid Compute: drain pending transactional outbox events cleanly after mutating responses
+import { scheduleServerlessOutboxDrain } from './infrastructure/queue/serverless-drain.js';
+
+app.use('/api/v1', (req: Request, res: Response, next: NextFunction) => {
+  if (!process.env['VERCEL'] || req.method === 'GET' || req.method === 'HEAD') {
+    next();
+    return;
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body?: unknown) => {
+    if (res.statusCode >= 200 && res.statusCode < 400) {
+      scheduleServerlessOutboxDrain();
+    }
+    return origJson(body);
+  }) as Response['json'];
+  next();
+});
+
 app.use('/api/v1', v1);
 
 // 9. JSON 404 catch-all before error handler
@@ -152,3 +193,4 @@ app.use((req: Request, res: Response) => {
 app.use(errorMiddleware);
 
 export { app };
+export default app;

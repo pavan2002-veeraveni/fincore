@@ -3,28 +3,33 @@ import path from 'node:path';
 import type { Knex } from 'knex';
 
 function loadDbEnv(): void {
-  if (process.env['DATABASE_URL']) return;
-  for (const candidate of [
-    path.resolve(process.cwd(), '.env'),
-    path.resolve(process.cwd(), '..', '..', '.env'),
-    path.resolve(process.cwd(), '..', '..', '..', '..', '.env'),
-  ]) {
-    if (!fs.existsSync(candidate)) continue;
-    for (const line of fs.readFileSync(candidate, 'utf-8').split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eq = trimmed.indexOf('=');
-      if (eq <= 0) continue;
-      const key = trimmed.slice(0, eq).trim();
-      let val = trimmed.slice(eq + 1).trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1);
+  if (process.env['DATABASE_URL_UNPOOLED'] || process.env['DATABASE_URL']) return;
+  for (const filename of ['.env', '.env.local']) {
+    let dir = process.cwd();
+    for (let depth = 0; depth < 7; depth += 1) {
+      const candidate = path.join(dir, filename);
+      if (!fs.existsSync(candidate)) {
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+        continue;
       }
-      if (process.env[key] === undefined) {
-        process.env[key] = val;
+      for (const line of fs.readFileSync(candidate, 'utf-8').split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eq = trimmed.indexOf('=');
+        if (eq <= 0) continue;
+        const key = trimmed.slice(0, eq).trim();
+        let val = trimmed.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (process.env[key] === undefined) {
+          process.env[key] = val;
+        }
       }
+      return;
     }
-    break;
   }
 }
 
@@ -32,7 +37,10 @@ loadDbEnv();
 
 const config: Knex.Config = {
   client: 'pg',
-  connection: process.env['DATABASE_URL'] || 'postgresql://fincore:fincore_dev@localhost:55432/fincore_dev',
+  connection:
+    process.env['DATABASE_URL_UNPOOLED'] ||
+    process.env['DATABASE_URL'] ||
+    'postgresql://fincore:fincore_dev@localhost:55432/fincore_dev',
   pool: {
     min: 2,
     max: 10,

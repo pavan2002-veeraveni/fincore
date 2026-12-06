@@ -8,8 +8,18 @@ const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().url({ message: 'DATABASE_URL must be a valid URL' }),
-  REDIS_URL: z.string().url({ message: 'REDIS_URL must be a valid URL' }),
+  DATABASE_URL: z
+    .string()
+    .url({ message: 'DATABASE_URL must be a valid URL' })
+    .default(
+      process.env['POSTGRES_URL'] ||
+        'postgresql://fincore:fincore_dev@localhost:5432/fincore_dev',
+    ),
+  REDIS_URL: z
+    .string()
+    .url({ message: 'REDIS_URL must be a valid URL' })
+    .optional()
+    .default('redis://localhost:6379'),
   ACCESS_TOKEN_SECRET: z
     .string()
     .min(16, 'ACCESS_TOKEN_SECRET must be at least 16 characters'),
@@ -24,7 +34,9 @@ const envSchema = z.object({
     .min(1, 'REFRESH_TOKEN_EXPIRY is required'),
   RISK_SERVICE_URL: z
     .string()
-    .url({ message: 'RISK_SERVICE_URL must be a valid URL' }),
+    .url({ message: 'RISK_SERVICE_URL must be a valid URL' })
+    .default('http://127.0.0.1:8000')
+    .transform((v) => v.replace(/\/+$/, '')),
   RISK_SERVICE_TOKEN: z
     .string()
     .min(1, 'RISK_SERVICE_TOKEN is required'),
@@ -33,7 +45,8 @@ const envSchema = z.object({
     .min(12, 'SANDBOX_WEBHOOK_SECRET must be at least 12 characters'),
   WEB_ORIGIN: z
     .string()
-    .url({ message: 'WEB_ORIGIN must be a valid URL' }),
+    .min(1, 'WEB_ORIGIN must not be empty')
+    .default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .optional(),

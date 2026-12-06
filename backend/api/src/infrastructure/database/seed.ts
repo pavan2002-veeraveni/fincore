@@ -1,8 +1,11 @@
 import bcrypt from 'bcrypt';
+import { loadLocalEnvFile } from '../../config/load-env.js';
 import { getDb, closeDb } from './connection.js';
 import { ledgerService } from '../../modules/ledger/ledger.service.js';
 import { logger } from '../logger/index.js';
 import { SYSTEM_CLEARING_WALLET_ID } from './migrations/004_system_accounts_and_hardening.js';
+
+loadLocalEnvFile();
 
 const SEED_PASSWORD = 'FinCore@2026!';
 

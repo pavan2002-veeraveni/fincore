@@ -1,0 +1,43 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "framework": "nextjs",
+      "installCommand": "pnpm install --frozen-lockfile && pnpm --filter @fincore/contracts build"
+    },
+    "api": {
+      "root": "backend/api/",
+      "framework": "express",
+      "entrypoint": "src/app.ts",
+      "installCommand": "pnpm install --frozen-lockfile && pnpm --filter @fincore/contracts build",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "risk",
+          "format": "url",
+          "env": "RISK_SERVICE_URL"
+        }
+      ]
+    },
+    "risk": {
+      "root": "backend/risk/",
+      "framework": "fastapi",
+      "entrypoint": "app/main.py"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ]
+}

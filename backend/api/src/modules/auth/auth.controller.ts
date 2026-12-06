@@ -45,7 +45,7 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 function setAuthCookies(res: Response, refreshToken: string): void {
   const isSecure = config.COOKIE_SECURE !== undefined
     ? config.COOKIE_SECURE === 'true'
-    : config.NODE_ENV === 'production';
+    : config.NODE_ENV === 'production' || Boolean(process.env['VERCEL']);
   const csrfToken = randomBytes(24).toString('hex');
 
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {

@@ -54,3 +54,11 @@ venv/
 *.bak
 tmp/
 temp/
+backend/api/docs/
+backend/api/src/openapi.yaml
+**/.vercel/
+backend/risk/uv.lock
+backend/risk/.python-version
+
+.vercel
+.env*

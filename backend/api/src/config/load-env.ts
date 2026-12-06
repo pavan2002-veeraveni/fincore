@@ -13,12 +13,21 @@ export function loadLocalEnvFile(): void {
   }
   loaded = true;
 
-  const candidates = [
-    path.resolve(process.cwd(), '.env'),
-    path.resolve(process.cwd(), '..', '..', '.env'),
-  ];
-
-  const envPath = candidates.find((p) => fs.existsSync(p));
+  let envPath: string | undefined;
+  for (const filename of ['.env', '.env.local']) {
+    let dir = process.cwd();
+    for (let depth = 0; depth < 7; depth += 1) {
+      const candidate = path.join(dir, filename);
+      if (fs.existsSync(candidate)) {
+        envPath = candidate;
+        break;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+    if (envPath) break;
+  }
   if (!envPath) return;
 
   const content = fs.readFileSync(envPath, 'utf-8');
